@@ -8,12 +8,18 @@ const LIVING_ROOM = {
   centerX: -3.95,
   centerZ: 2.7,
 };
+const BEDROOM = {
+  westX: -7,
+  eastX: -3.5,
+  rearZ: -5,
+};
 const FINISHED_FLOOR_Y = 0.5;
 const FLOOR_THICKNESS = 0.1;
 const INTERIOR_WALL_HEIGHT = 2.8;
 const INTERIOR_WALL_THICKNESS = 0.16;
 const REAR_PARTITION_Z = 0.4;
 const HALL_PARTITION_X = -0.9;
+const EXTERIOR_WALL_THICKNESS = 0.2;
 
 // Furniture parts use local coordinates measured from the finished floor.
 function placeFurniture(parent, name, x, z, rotation = 0) {
@@ -139,14 +145,15 @@ function addCornerPlant(parent, materials) {
   }
 }
 
-function addFloorLantern(parent, materials) {
-  const lantern = placeFurniture(parent, 'Paper floor lantern', -2.63, 3.77);
-  lantern.scale.setScalar(0.70);
+function addFloorLantern(parent, materials, { x, z, scale, ringCount }) {
+  const lantern = placeFurniture(parent, 'Paper floor lantern', x, z);
+  lantern.scale.setScalar(scale);
   addCylinder(lantern, materials.trim, 0.16, 0.17, 0.08, 0, 0.04, 0);
   addCylinder(lantern, materials.lantern, 0.136, 0.153, 0.42, 0, 0.29, 0);
   addCylinder(lantern, materials.trim, 0.155, 0.155, 0.035, 0, 0.5125, 0);
 
-  for (const y of [0.11, 0.23, 0.35, 0.47]) {
+  for (let index = 0; index < ringCount; index++) {
+    const y = THREE.MathUtils.lerp(0.11, 0.47, index / (ringCount - 1));
     const radius = THREE.MathUtils.lerp(0.153, 0.136, (y - 0.08) / 0.42);
     const ring = addPart(lantern, new THREE.TorusGeometry(radius, 0.009, 8, 24),
       materials.trim, 0, y, 0);
@@ -154,15 +161,27 @@ function addFloorLantern(parent, materials) {
   }
 }
 
-function createLivingRoomFurniture() {
-  const furniture = new THREE.Group();
-  furniture.name = 'Living room furniture';
-  const materials = {
+function createSharedFurnitureMaterials() {
+  return {
     wood: new THREE.MeshStandardMaterial({ color: 0x996b47, roughness: 0.72 }),
     trim: new THREE.MeshStandardMaterial({ color: 0x61432f, roughness: 0.76 }),
     darkWood: new THREE.MeshStandardMaterial({ color: 0x443126, roughness: 0.78 }),
-    cushion: new THREE.MeshStandardMaterial({ color: 0x566840, roughness: 1 }),
     paper: new THREE.MeshStandardMaterial({ color: 0xeadbbd, roughness: 0.96 }),
+    lantern: new THREE.MeshStandardMaterial({
+      color: 0xffdc9f,
+      emissive: 0xffb458,
+      emissiveIntensity: 0.35,
+      roughness: 0.9,
+    }),
+  };
+}
+
+function createLivingRoomFurniture(sharedMaterials) {
+  const furniture = new THREE.Group();
+  furniture.name = 'Living room furniture';
+  const materials = {
+    ...sharedMaterials,
+    cushion: new THREE.MeshStandardMaterial({ color: 0x566840, roughness: 1 }),
     hardware: new THREE.MeshStandardMaterial({ color: 0x927753, roughness: 0.38, metalness: 0.5 }),
     tvCase: new THREE.MeshStandardMaterial({ color: 0x151717, roughness: 0.60 }),
     screen: new THREE.MeshStandardMaterial({ color: 0x10171b, roughness: 0.32, metalness: 0.15 }),
@@ -173,12 +192,6 @@ function createLivingRoomFurniture() {
       new THREE.MeshStandardMaterial({ color: 0x354c29, roughness: 0.75 }),
       new THREE.MeshStandardMaterial({ color: 0x597740, roughness: 0.75 }),
     ],
-    lantern: new THREE.MeshStandardMaterial({
-      color: 0xffdc9f,
-      emissive: 0xffb458,
-      emissiveIntensity: 0.35,
-      roughness: 0.9,
-    }),
   };
 
   addTeaSeating(furniture, materials);
@@ -186,7 +199,46 @@ function createLivingRoomFurniture() {
   addStorageCloset(furniture, materials);
   addWallFrame(furniture, materials.trim);
   addCornerPlant(furniture, materials);
-  addFloorLantern(furniture, materials);
+  addFloorLantern(furniture, materials, { x: -2.63, z: 3.77, scale: 0.70, ringCount: 4 });
+  return furniture;
+}
+
+function addFuton(parent) {
+  const futon = placeFurniture(parent, 'Bedroom futon', -4.29, -3.43);
+  const linen = new THREE.MeshStandardMaterial({ color: 0xeee1c9, roughness: 1 });
+  const green = new THREE.MeshStandardMaterial({ color: 0x687965, roughness: 1 });
+  const ceramic = new THREE.MeshStandardMaterial({ color: 0xc9b3a0, roughness: 1 });
+  const mattressHeight = 0.14;
+
+  addBox(futon, linen, 1.28, mattressHeight, 2.14, 0, mattressHeight / 2, 0).name = 'Linen mattress';
+  addBox(futon, green, 1.22, 0.07, 1.23, 0, mattressHeight + 0.07 / 2, 0.15).name = 'Blanket';
+  addBox(futon, green, 1.22, 0.095, 0.22,
+    0, mattressHeight + 0.095 / 2, 0.875).name = 'Folded blanket strip';
+  addBox(futon, ceramic, 0.72, 0.115, 0.39, 0, mattressHeight + 0.115 / 2, -0.76).name = 'Pillow';
+}
+
+function addBedroomCloset(parent, materials) {
+  // Local +X is the front and becomes world -Z after rotation.
+  const closet = placeFurniture(parent, 'Bedroom shoji closet', -6.3, -0.4);
+  addBox(closet, materials.wood, 0.416, 1.93, 1.10, -0.022, 0.965, 0).name = 'Wood carcass';
+
+  for (const z of [-0.255, 0.255]) {
+    addBox(closet, materials.darkWood, 0.025, 1.81, 0.50, 0.1985, 0.965, z);
+    addBox(closet, materials.paper, 0.007, 1.70, 0.42, 0.2145, 0.965, z).name = 'Shoji paper panel';
+    for (const y of [0.55, 0.965, 1.38]) {
+      addBox(closet, materials.trim, 0.003, 0.022, 0.42, 0.2195, y, z);
+    }
+    addBox(closet, materials.darkWood, 0.012, 0.10, 0.034,
+      0.224, 0.98, z - Math.sign(z) * 0.168);
+  }
+}
+
+function createBedroomFurniture(materials) {
+  const furniture = new THREE.Group();
+  furniture.name = 'Bedroom furniture';
+  addFuton(furniture);
+  addBedroomCloset(furniture, materials);
+  addFloorLantern(furniture, materials, { x: -5.14, z: -4.16, scale: 0.76, ringCount: 6 });
   return furniture;
 }
 
@@ -255,15 +307,9 @@ function addSlidingDoorPartition(parent, materials, {
   }
 }
 
-function createLivingRoomPartitions() {
+function createLivingRoomPartitions(materials) {
   const partitions = new THREE.Group();
   partitions.name = 'Living room interior partitions';
-  const materials = {
-    plaster: new THREE.MeshStandardMaterial({ color: 0xe5dac5, roughness: 0.95 }),
-    timber: new THREE.MeshStandardMaterial({ color: 0x654630, roughness: 0.82 }),
-    paper: new THREE.MeshStandardMaterial({ color: 0xf2e6cc, roughness: 0.96 }),
-    pull: new THREE.MeshStandardMaterial({ color: 0x382a23, roughness: 0.72 }),
-  };
 
   addSlidingDoorPartition(partitions, materials, {
     name: 'Bedroom partition and shoji door',
@@ -292,6 +338,26 @@ function createLivingRoomPartitions() {
   return partitions;
 }
 
+function addBedroomPartition(parent, plaster) {
+  const start = BEDROOM.rearZ + EXTERIOR_WALL_THICKNESS / 2;
+  const end = REAR_PARTITION_Z - INTERIOR_WALL_THICKNESS / 2;
+  const partition = addBox(parent, plaster, INTERIOR_WALL_THICKNESS, INTERIOR_WALL_HEIGHT, end - start,
+    BEDROOM.eastX, FINISHED_FLOOR_Y + INTERIOR_WALL_HEIGHT / 2, (start + end) / 2);
+  partition.name = 'Bedroom–prayer room partition';
+}
+
+function addTatamiFloor(parent, name, { width, depth, centerX, centerZ }, floorTop, floorEdge) {
+  // BoxGeometry material index 2 is the upward-facing (+Y) surface.
+  const floor = new THREE.Mesh(
+    new THREE.BoxGeometry(width, FLOOR_THICKNESS, depth),
+    [floorEdge, floorEdge, floorTop, floorEdge, floorEdge, floorEdge],
+  );
+  floor.name = name;
+  floor.position.set(centerX, FINISHED_FLOOR_Y - FLOOR_THICKNESS / 2, centerZ);
+  floor.receiveShadow = true;
+  parent.add(floor);
+}
+
 export function createTraditionalRooms({ onTextureLoad, anisotropy = 1 } = {}) {
   const rooms = new THREE.Group();
   rooms.name = 'Traditional rooms';
@@ -305,19 +371,27 @@ export function createTraditionalRooms({ onTextureLoad, anisotropy = 1 } = {}) {
     roughness: 0.95,
   });
 
-  // BoxGeometry material index 2 is the upward-facing (+Y) surface.
-  const floor = new THREE.Mesh(
-    new THREE.BoxGeometry(LIVING_ROOM.width, FLOOR_THICKNESS, LIVING_ROOM.depth),
-    [floorEdge, floorEdge, floorTop, floorEdge, floorEdge, floorEdge],
+  const furnitureMaterials = createSharedFurnitureMaterials();
+  const partitionMaterials = {
+    plaster: new THREE.MeshStandardMaterial({ color: 0xe5dac5, roughness: 0.95 }),
+    timber: new THREE.MeshStandardMaterial({ color: 0x654630, roughness: 0.82 }),
+    paper: new THREE.MeshStandardMaterial({ color: 0xf2e6cc, roughness: 0.96 }),
+    pull: new THREE.MeshStandardMaterial({ color: 0x382a23, roughness: 0.72 }),
+  };
+
+  addTatamiFloor(rooms, 'Living room tatami floor', LIVING_ROOM, floorTop, floorEdge);
+  addTatamiFloor(rooms, 'Bedroom tatami floor', {
+    width: BEDROOM.eastX - BEDROOM.westX,
+    depth: REAR_PARTITION_Z - BEDROOM.rearZ,
+    centerX: (BEDROOM.westX + BEDROOM.eastX) / 2,
+    centerZ: (BEDROOM.rearZ + REAR_PARTITION_Z) / 2,
+  }, floorTop, floorEdge);
+  rooms.add(
+    createLivingRoomFurniture(furnitureMaterials),
+    createLivingRoomPartitions(partitionMaterials),
+    createBedroomFurniture(furnitureMaterials),
   );
-  floor.name = 'Living room tatami floor';
-  floor.position.set(
-    LIVING_ROOM.centerX,
-    FINISHED_FLOOR_Y - FLOOR_THICKNESS / 2,
-    LIVING_ROOM.centerZ,
-  );
-  floor.receiveShadow = true;
-  rooms.add(floor, createLivingRoomFurniture(), createLivingRoomPartitions());
+  addBedroomPartition(rooms, partitionMaterials.plaster);
 
   new THREE.TextureLoader().load(
     tatamiUrl,
@@ -347,17 +421,17 @@ export function previewTraditionalRooms(container) {
   renderer.shadowMap.enabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.style.display = 'block';
-  renderer.domElement.setAttribute('aria-label', 'Interactive preview of the furnished living room');
+  renderer.domElement.setAttribute('aria-label', 'Interactive preview of the furnished living room and bedroom');
   container.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(LIVING_ROOM.centerX, FINISHED_FLOOR_Y + 0.30, LIVING_ROOM.centerZ);
+  controls.target.set(-4.3, FINISHED_FLOOR_Y + 0.48, 0);
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
   controls.minDistance = 2;
   controls.maxDistance = 30;
 
   // View from the engawa (+Z) so the room's X axis runs across the screen.
-  camera.position.copy(controls.target).add(new THREE.Vector3(0, 7, 7));
+  camera.position.copy(controls.target).add(new THREE.Vector3(0, 12.5, 7));
   controls.update();
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x897961, 2));
