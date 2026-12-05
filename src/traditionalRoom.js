@@ -13,6 +13,13 @@ const BEDROOM = {
   eastX: -3.5,
   rearZ: -5,
 };
+
+const PRAYER_ROOM = {
+  westX: -3.5,
+  eastX: -0.9,
+  rearZ: -5,
+}
+
 const FINISHED_FLOOR_Y = 0.5;
 const FLOOR_THICKNESS = 0.1;
 const INTERIOR_WALL_HEIGHT = 2.8;
@@ -101,17 +108,15 @@ function addStorageCloset(parent, materials) {
   }
 }
 
-function addWallFrame(parent, material) {
+function addWallFrame(parent, material, { name, x, y, z, width, height, barWidth, depth }) {
   const frame = new THREE.Group();
-  frame.name = 'Empty wooden wall frame';
-  // Centered above the TV on the rear partition's room-facing side.
-  frame.position.set(-2.05, 2.24, REAR_PARTITION_Z + INTERIOR_WALL_THICKNESS / 2 + 0.0175);
+  frame.name = name;
+  frame.position.set(x, y, z);
   parent.add(frame);
-  for (const y of [-0.2425, 0.2425]) {
-    addBox(frame, material, 0.72, 0.055, 0.035, 0, y, 0);
-  }
-  for (const x of [-0.3325, 0.3325]) {
-    addBox(frame, material, 0.055, 0.43, 0.035, x, 0, 0);
+  for (const side of [-1, 1]) {
+    addBox(frame, material, width, barWidth, depth, 0, side * (height - barWidth) / 2, 0);
+    addBox(frame, material, barWidth, height - 2 * barWidth, depth,
+      side * (width - barWidth) / 2, 0, 0);
   }
 }
 
@@ -197,7 +202,16 @@ function createLivingRoomFurniture(sharedMaterials) {
   addTeaSeating(furniture, materials);
   addMediaCorner(furniture, materials);
   addStorageCloset(furniture, materials);
-  addWallFrame(furniture, materials.trim);
+  addWallFrame(furniture, materials.trim, {
+    name: 'Empty wooden wall frame',
+    x: -2.05,
+    y: 2.24,
+    z: REAR_PARTITION_Z + INTERIOR_WALL_THICKNESS / 2 + 0.0175,
+    width: 0.72,
+    height: 0.54,
+    barWidth: 0.055,
+    depth: 0.035,
+  });
   addCornerPlant(furniture, materials);
   addFloorLantern(furniture, materials, { x: -2.63, z: 3.77, scale: 0.70, ringCount: 4 });
   return furniture;
@@ -239,6 +253,128 @@ function createBedroomFurniture(materials) {
   addFuton(furniture);
   addBedroomCloset(furniture, materials);
   addFloorLantern(furniture, materials, { x: -5.14, z: -4.16, scale: 0.76, ringCount: 6 });
+  return furniture;
+}
+
+function addPrayerAltar(parent, materials, width) {
+  const altar = placeFurniture(parent, 'Prayer altar', -2.15, -4.5);
+  addBox(altar, materials.wood, width, 0.30, 0.76, 0, 0.15, 0).name = 'Altar base';
+  addBox(altar, materials.trim, 1.72, 0.11, 0.68, 0, 0.355, 0).name = 'Altar middle tier';
+  const platform = addBox(altar, materials.wood, 1.10, 0.11, 0.48, 0, 0.465, 0);
+  platform.name = 'Altar upper platform';
+
+  const statue = new THREE.Group();
+  statue.name = 'Seated Buddha statue';
+  statue.position.y = platform.position.y + platform.geometry.parameters.height / 2;
+  altar.add(statue);
+  addBuddhaStatue(statue, materials);
+  addIncenseHolder(altar, materials);
+  return altar;
+}
+
+function createHaloMaterial(wood) {
+  const width = 96;
+  const height = 32;
+  const pixels = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const phase = 2 * Math.PI * x / width;
+      const grain = y * 1.1 + 0.8 * Math.sin(phase) + 0.3 * Math.sin(phase * 3 + y * 0.35);
+      const shade = Math.round(214 + 23 * Math.sin(grain) + 12 * Math.sin(grain * 2.1));
+      pixels.set([shade, shade, shade, 255], (y * width + x) * 4);
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, width, height);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  const material = wood.clone();
+  material.map = texture;
+  return material;
+}
+
+function addBuddhaStatue(statue, materials) {
+  const robe = new THREE.MeshStandardMaterial({ color: 0x96594b, roughness: 0.92 });
+  const stone = new THREE.MeshStandardMaterial({ color: 0xd0b79a, roughness: 0.85 });
+  const sphere = new THREE.SphereGeometry(1, 24, 16);
+  const head = addPart(statue, sphere, stone, 0, 0.57, 0.035);
+  head.name = 'Statue head';
+  head.scale.set(0.16, 0.19, 0.15);
+
+  addCylinder(statue, robe, 0.10, 0.185, 0.40, 0, 0.22, -0.025).name = 'Tapered robe body';
+  const shoulderRobe = addPart(statue, sphere, robe, 0, 0.30, -0.025);
+  shoulderRobe.scale.set(0.172, 0.132, 0.111);
+  for (const side of [-1, 1]) {
+    const leg = addPart(statue, sphere, robe, side * 0.116, 0.075, 0.055);
+    leg.scale.set(0.165, 0.075, 0.15);
+    leg.rotation.y = side * 0.36;
+
+    const sleeve = addPart(statue, sphere, robe, side * 0.114, 0.218, 0.073);
+    sleeve.scale.set(0.059, 0.12, 0.063);
+    sleeve.rotation.z = side * 0.61;
+    const hand = addPart(statue, sphere, stone, side * 0.028, 0.266, 0.119);
+    hand.scale.set(0.033, 0.071, 0.030);
+    hand.rotation.z = side * 0.13;
+
+    const eye = addPart(statue, sphere, materials.darkWood, side * 0.055, 0.585, 0.174);
+    eye.scale.set(0.019, 0.006, 0.009);
+    eye.rotation.z = side * 0.10;
+  }
+
+  const haloMaterial = createHaloMaterial(materials.wood);
+  const halo = addPart(statue, new THREE.TorusGeometry(0.23, 0.016, 12, 48),
+    haloMaterial, 0, 0.58, -0.17);
+  halo.name = 'Wood-grain halo';
+  addCylinder(statue, haloMaterial, 0.012, 0.018, 0.353, 0, 0.1765, -0.17);
+}
+
+function addIncenseHolder(altar, materials) {
+  const ceramic = new THREE.MeshStandardMaterial({ color: 0x738478, roughness: 0.52 });
+  const incense = new THREE.Group();
+  incense.name = 'Incense holder and sticks';
+  incense.position.set(0.0, 0.41, 0.32);
+  altar.add(incense);
+  addCylinder(incense, ceramic, 0.09, 0.063, 0.075, 0, 0.0375, 0);
+  addCylinder(incense, materials.darkWood, 0.077, 0.077, 0.008, 0, 0.079, 0);
+  for (const [x, z] of [[-0.038, 0], [0, -0.028], [0.038, 0]]) {
+    addCylinder(incense, materials.trim, 0.007, 0.007, 0.17, x, 0.168, z).name = 'Incense stick';
+  }
+}
+
+function createPrayerRoomFurniture(materials) {
+  const furniture = new THREE.Group();
+  furniture.name = 'Prayer room furniture';
+  const altarWidth = 1.80;
+  const altar = addPrayerAltar(furniture, materials, altarWidth);
+  const { x: altarX, z: altarZ } = altar.position;
+
+  const frameDepth = 0.045;
+  addWallFrame(furniture, materials.trim, {
+    name: 'Empty prayer room wall frame',
+    x: altarX,
+    y: FINISHED_FLOOR_Y + 1.14,
+    z: PRAYER_ROOM.rearZ + EXTERIOR_WALL_THICKNESS / 2 + frameDepth / 2,
+    width: 1.34,
+    height: 1.04,
+    barWidth: 0.065,
+    depth: frameDepth,
+  });
+
+  const cushion = new THREE.MeshStandardMaterial({ color: 0x943f35, roughness: 1 });
+  addBox(furniture, cushion, 0.68, 0.10, 0.58,
+    altarX, FINISHED_FLOOR_Y + 0.05, altarZ + 1.40).name = 'Red prayer cushion';
+
+  for (const side of [-1, 1]) {
+    addFloorLantern(furniture, materials, {
+      x: altarX + side * altarWidth / 2,
+      z: altarZ + 0.94,
+      scale: 0.66,
+      ringCount: 6,
+    });
+  }
   return furniture;
 }
 
@@ -346,6 +482,21 @@ function addBedroomPartition(parent, plaster) {
   partition.name = 'Bedroom–prayer room partition';
 }
 
+function addPrayerRoomPartition(parent, materials) {
+  addSlidingDoorPartition(parent, materials, {
+    name: 'Prayer room hallway partition and shoji door',
+    x: HALL_PARTITION_X,
+    z: 0,
+    // Local X becomes world +Z, and local +Z faces into the prayer room.
+    rotation: -Math.PI / 2,
+    start: PRAYER_ROOM.rearZ + EXTERIOR_WALL_THICKNESS / 2,
+    end: REAR_PARTITION_Z - INTERIOR_WALL_THICKNESS / 2,
+    openingStart: -2.75,
+    openingEnd: -1.45,
+    openingHeight: 2.15,
+  });
+}
+
 function addTatamiFloor(parent, name, { width, depth, centerX, centerZ }, floorTop, floorEdge) {
   // BoxGeometry material index 2 is the upward-facing (+Y) surface.
   const floor = new THREE.Mesh(
@@ -386,13 +537,20 @@ export function createTraditionalRooms({ onTextureLoad, anisotropy = 1 } = {}) {
     centerX: (BEDROOM.westX + BEDROOM.eastX) / 2,
     centerZ: (BEDROOM.rearZ + REAR_PARTITION_Z) / 2,
   }, floorTop, floorEdge);
+  addTatamiFloor(rooms, 'Prayer room tatami floor', {
+    width: PRAYER_ROOM.eastX - PRAYER_ROOM.westX,
+    depth: REAR_PARTITION_Z - PRAYER_ROOM.rearZ,
+    centerX: (PRAYER_ROOM.westX + PRAYER_ROOM.eastX) / 2,
+    centerZ: (PRAYER_ROOM.rearZ + REAR_PARTITION_Z) / 2,
+  }, floorTop, floorEdge);
   rooms.add(
     createLivingRoomFurniture(furnitureMaterials),
     createLivingRoomPartitions(partitionMaterials),
     createBedroomFurniture(furnitureMaterials),
+    createPrayerRoomFurniture(furnitureMaterials)
   );
   addBedroomPartition(rooms, partitionMaterials.plaster);
-
+  addPrayerRoomPartition(rooms, partitionMaterials);
   new THREE.TextureLoader().load(
     tatamiUrl,
     (texture) => {
@@ -421,7 +579,7 @@ export function previewTraditionalRooms(container) {
   renderer.shadowMap.enabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.style.display = 'block';
-  renderer.domElement.setAttribute('aria-label', 'Interactive preview of the furnished living room and bedroom');
+  renderer.domElement.setAttribute('aria-label', 'Interactive preview of the furnished traditional rooms');
   container.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
