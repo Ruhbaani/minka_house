@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import tatamiUrl from './textures/tatami-pov.png';
 
+//Done by- Ruhbaani Singh (5147172)
+
+
 const LIVING_ROOM = {
   width: 6.1,
   depth: 4.6,
@@ -13,7 +16,6 @@ const BEDROOM = {
   eastX: -3.5,
   rearZ: -5,
 };
-
 const PRAYER_ROOM = {
   westX: -3.5,
   eastX: -0.9,

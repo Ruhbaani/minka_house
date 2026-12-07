@@ -4,6 +4,12 @@ import { createTraditionalRooms } from './traditionalRoom.js';
 import { createModernRooms } from './modernRoom.js';
 import { createExterior } from './exterior.js';
 
+/*
+Ruhbaani Singh (5147172)
+
+
+*/
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xc2d8e2);
 
