@@ -9,6 +9,7 @@ global_settings { assumed_gamma 1.0 }
 #declare MatDepth = FloorDepth / 3;
 #declare Border = 0.025;
 
+//camera looks along -y axis, placed in the middle of the floor by default
 camera {
   orthographic
   location <FloorWidth / 2, 5, FloorDepth / 2>
@@ -17,6 +18,7 @@ camera {
   up -z * FloorDepth
 }
 
+//
 #declare StrawWeave = function(x, y, z) {
   0.50
   + 0.22 * sin(2 * pi * x / 0.018 + 0.55 * sin(2 * pi * z / 0.029))

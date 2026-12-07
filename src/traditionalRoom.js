@@ -168,12 +168,40 @@ function addFloorLantern(parent, materials, { x, z, scale, ringCount }) {
   }
 }
 
+function createShojiPaper(color) {
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.96 });
+
+  material.onBeforeCompile = (shader) => {
+    const varying = 'varying vec2 vShojiPosition;\n';
+
+    shader.vertexShader = varying + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+       vShojiPosition = vec2(position.x + position.z, position.y);`
+    );
+
+    shader.fragmentShader = varying + shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+       vec2 p = vShojiPosition;
+       float phase = p.x * 155.0 + 1.4 * sin(p.y * 9.0 + p.x * 13.0);
+       float fiber = sin(phase) * (0.65 + 0.35 * sin(p.y * 22.0 + p.x * 31.0));
+       float detail = 1.0 - smoothstep(0.5, 3.0, fwidth(phase));
+       float mottling = sin(p.x * 18.0 + p.y * 11.0) * sin(p.y * 16.0);
+       diffuseColor.rgb *= 1.0 + 0.035 * fiber * detail + 0.02 * mottling;`
+    );
+  };
+
+  return material;
+}
+
 function createSharedFurnitureMaterials() {
   return {
     wood: new THREE.MeshStandardMaterial({ color: 0x996b47, roughness: 0.72 }),
     trim: new THREE.MeshStandardMaterial({ color: 0x61432f, roughness: 0.76 }),
     darkWood: new THREE.MeshStandardMaterial({ color: 0x443126, roughness: 0.78 }),
     paper: new THREE.MeshStandardMaterial({ color: 0xeadbbd, roughness: 0.96 }),
+    shojiPaper: createShojiPaper(0xeadbbd),
     lantern: new THREE.MeshStandardMaterial({
       color: 0xffdc9f,
       emissive: 0xffb458,
@@ -528,7 +556,7 @@ export function createTraditionalRooms({ onTextureLoad, anisotropy = 1 } = {}) {
   const partitionMaterials = {
     plaster: new THREE.MeshStandardMaterial({ color: 0xe5dac5, roughness: 0.95 }),
     timber: new THREE.MeshStandardMaterial({ color: 0x654630, roughness: 0.82 }),
-    paper: new THREE.MeshStandardMaterial({ color: 0xf2e6cc, roughness: 0.96 }),
+    paper: createShojiPaper(0xe5dac5),
     pull: new THREE.MeshStandardMaterial({ color: 0x382a23, roughness: 0.72 }),
   };
 
