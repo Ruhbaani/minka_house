@@ -29,6 +29,13 @@ scene.add(
   createExterior(),
 );
 
+const environment = createEnvironment(
+  scene,
+  camera,
+  renderer,
+  controls
+);
+
 function resize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -38,3 +45,8 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 renderer.setAnimationLoop(() => renderer.render(scene, camera));
+
+renderer.setAnimationLoop(() => {
+  environment.update();
+  renderer.render(scene, camera);
+});
