@@ -1,3 +1,4 @@
+
 import * as THREE from 'three';
 
 const FINISHED_FLOOR_Y = 0.5;
@@ -70,6 +71,59 @@ function addCylinder(parent, material, topRadius, bottomRadius, height, x, y, z)
 
 // Materials used in the modern rooms.
 
+function createFrostedGlassTexture() {
+  const width = 128;
+  const height = 256;
+  const pixels = new Uint8Array(width * height * 4);
+  let seed = 57291;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const droplets = Array.from({ length: 90 }, () => ({
+    x: random() * width,
+    y: random() * height,
+    radiusX: 1.2 + random() * 2.2,
+    radiusY: 2 + random() * 4,
+  }));
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const noise = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+      const noiseFraction = noise - Math.floor(noise);
+      const streaks =
+        Math.sin(x * 0.42 + Math.sin(y * 0.035) * 1.3) * 9 +
+        Math.sin(x * 1.7 + Math.sin(y * 0.021)) * 4;
+      let shade = 220 + streaks + (noiseFraction - 0.5) * 12;
+
+      for (const droplet of droplets) {
+        const dx = (x - droplet.x) / droplet.radiusX;
+        const dy = (y - droplet.y) / droplet.radiusY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance <= 1) {
+          const rim = Math.max(0, 1 - Math.abs(distance - 0.78) / 0.15);
+          shade += (1 - distance) * 14 - rim * 30;
+        }
+      }
+
+      shade = Math.max(0, Math.min(255, Math.round(shade)));
+      const index = (y * width + x) * 4;
+      pixels[index] = shade;
+      pixels[index + 1] = Math.min(255, shade + 4);
+      pixels[index + 2] = Math.min(255, shade + 6);
+      pixels[index + 3] = 255;
+    }
+  }
+
+  const texture = new THREE.DataTexture(pixels, width, height);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function createModernMaterials() {
   return {
     wood: new THREE.MeshStandardMaterial({
@@ -120,11 +174,11 @@ function createModernMaterials() {
       color: 0x888e87, roughness: 1
     }),
 
-    glass: new THREE.MeshStandardMaterial({
+    glass: new THREE.MeshBasicMaterial({
       color: 0xc8e2e5,
+      map: createFrostedGlassTexture(),
       transparent: true,
       opacity: 0.25,
-      roughness: 0.15,
       depthWrite: false,
     }),
 
@@ -710,6 +764,8 @@ function createModernPartitions(materials) {
 export function createModernRooms() {
   const rooms = new THREE.Group();
   rooms.name = 'Modern rooms';
+
+  // Add the kitchen, dining area, and washroom to rooms.
 
   const materials = createModernMaterials();
 
